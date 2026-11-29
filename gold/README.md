@@ -7,6 +7,9 @@ effects sit 2 dB lower and the music 2 dB higher than before, with lighter ducki
 
 - `output/gold_full.mp4`: the full video.
 - `output/gold_hook_fx.mp4`: the approved opening on its own.
+- `output/cover_16x9.jpg` (1920×1080) and `output/cover_3x4.jpg` (1080×1440): covers. The chart is a
+  clean frame of the 2023→2026 overview (`CLEAN=1 THEME=full node render/capture.js stills build/cover 3330`,
+  copied to `cover/chart.png`); `node cover/shoot.js` lays out `cover/cover.html` in both sizes.
 
 | video | content |
 |---|---|

@@ -1,4 +1,5 @@
 // ================================================================ frame
+const CLEAN = /clean/.test(location.search);       // chart only, no type: for the cover
 function drawChartFrame(i, t) {
   const c = camAt(i); CAM = c.tr; DS = CAM.ds;
   const daily = DS === DSD;
@@ -18,6 +19,7 @@ function drawChartFrame(i, t) {
   drawParticles(c, t, i);
   drawGlass(t);
   zoomBlur(c, hp);
+  if (CLEAN) return;
   let br = null;
   if (daily) {
     br = drawBracket(c, t);
@@ -47,6 +49,7 @@ function renderFrame(i) {
   const vg = ctx.createRadialGradient(W / 2, H * 0.45, 520, W / 2, H * 0.45, 1250);
   vg.addColorStop(0, 'rgba(150,118,64,0)'); vg.addColorStop(1, 'rgba(150,118,64,0.16)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (CLEAN) return;
   drawFrameRule();
   if (!(TL.full && t >= OUT.cta)) text('历史不代表未来 · 不构成投资建议', W - 70, H - 52, F.cnB(20), rgba(FAINT, 1), 'right', 2);
   // cuts between sections: a short ivory flash on the bar line

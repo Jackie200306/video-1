@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:SerifBlack;src:url(/fonts/NotoSerifCJKsc-Black.otf);}
+@font-face{font-family:SerifBold;src:url(/fonts/NotoSerifCJKsc-Bold.otf);}
+@font-face{font-family:DMSerif;src:url(/fonts/DMSerifDisplay-Regular.ttf);}
+@font-face{font-family:DMSerif;font-style:italic;src:url(/fonts/DMSerifDisplay-Italic.ttf);}
+@font-face{font-family:Cormorant;src:url(/fonts/CormorantGaramond-VF.ttf);font-weight:300 700;}
+html,body{margin:0;overflow:hidden;background:#FCFAF5}
+#c{position:relative;overflow:hidden;background:linear-gradient(#FCFAF5,#F6F0E4 60%,#EDE3D0)}
+.chart{position:absolute;background:url(/cover/chart.png) no-repeat}
+.gold{background:linear-gradient(180deg,#8A6420 0%,#C79B40 22%,#F0D58E 42%,#FFF6DA 50%,#D9B25A 62%,#A07428 82%,#C9A04C 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 8px 12px rgba(96,66,16,.32));-webkit-text-stroke:1px rgba(110,78,20,.45)}
+.ink{color:#1E1B17;text-shadow:0 6px 16px rgba(96,70,30,.16)}
+.jade{color:#0E8C62;text-shadow:0 6px 18px rgba(14,140,98,.28)}
+.soft{color:#80715A}
+.serif{font-family:SerifBlack} .num{font-family:DMSerif}
+.caps{font-family:Cormorant;font-weight:600;letter-spacing:6px;color:#7A5A1C}
+.rule{position:absolute;height:1.5px;background:linear-gradient(90deg,rgba(190,150,70,0),rgba(190,150,70,.9),rgba(190,150,70,0))}
+.frame{position:absolute;inset:32px;border:1.2px solid rgba(176,138,64,.42)}
+.frame2{position:absolute;inset:39px;border:1px solid rgba(176,138,64,.18)}
+.pin{position:absolute;background:rgba(255,253,248,.96);border:1px solid rgba(190,150,70,.5);border-radius:12px;
+  box-shadow:0 10px 28px rgba(110,80,30,.22);padding:10px 20px;white-space:nowrap;transform:translate(-50%,-100%)}
+.pin .k{font-family:SerifBold;font-size:24px;color:#80715A;letter-spacing:2px}
+.dot{position:absolute;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:#FFFDF4;border:3px solid #D6961C}
+.veil{position:absolute;inset:0}
+.abs{position:absolute;white-space:nowrap}
+</style></head>
+<body><div id="c"></div>
+<script>
+const kind = new URLSearchParams(location.search).get('k') || '16x9';
+const c = document.getElementById('c');
+const L = {
+  '16x9': { w: 1920, h: 1080, html: `
+    <div class="chart" style="left:0;top:250px;width:1920px;height:1080px"></div>
+    <div class="veil" style="background:linear-gradient(0deg,rgba(237,227,208,.95) 0%,rgba(237,227,208,0) 13%)"></div>
+    <div class="veil" style="background:linear-gradient(180deg,rgba(252,250,245,.97) 0%,rgba(252,250,245,.85) 38%,rgba(252,250,245,0) 58%)"></div>
+    <div class="abs caps" style="left:112px;top:78px;font-size:26px">———&nbsp; GOLD · 国际金价 2023 — 2026</div>
+    <div class="abs serif" style="left:100px;top:110px;font-size:210px;line-height:1.1"><span class="gold">黄金</span><span class="jade">暴跌</span></div>
+    <div class="abs serif ink" style="left:108px;top:350px;font-size:116px;line-height:1.1">现在还能<span class="gold">买吗？</span></div>
+    <div class="dot" style="left:730px;top:595px"></div>
+    <div class="pin" style="left:730px;top:575px"><span class="k">历史最高&nbsp;</span><span class="num" style="font-size:46px;color:#1E1B17">¥1,250</span><span class="k">/克</span></div>
+    <div class="dot" style="left:1185px;top:900px;border-color:#0E8C62"></div>
+    <div class="pin" style="left:1185px;top:880px"><span class="k">现在&nbsp;</span><span class="num jade" style="font-size:46px">¥756</span><span class="k">/克</span></div>
+    <div class="abs num jade" style="right:120px;top:430px;font-size:190px;font-style:italic;line-height:1">−39.5%</div>
+    <div class="abs soft" style="right:126px;top:640px;font-family:SerifBold;font-size:38px;letter-spacing:3px">10 个月 · ¥1,250 → ¥756</div>
+    <div class="rule" style="right:120px;top:705px;width:560px"></div>
+    <div class="abs" style="right:126px;top:722px;font-family:SerifBold;font-size:34px;color:#962822;letter-spacing:2px">历史 5 次暴跌，最慢 28 年才回本</div>
+    <div class="frame"></div><div class="frame2"></div>` },
+  '3x4': { w: 1080, h: 1440, html: `
+    <div class="chart" style="left:-250px;top:560px;width:1920px;height:1080px"></div>
+    <div class="veil" style="background:linear-gradient(0deg,rgba(237,227,208,1) 0%,rgba(237,227,208,.9) 8%,rgba(237,227,208,0) 16%)"></div>
+    <div class="veil" style="background:linear-gradient(180deg,rgba(252,250,245,1) 0%,rgba(252,250,245,.94) 40%,rgba(252,250,245,0) 54%)"></div>
+    <div class="abs caps" style="left:0;right:0;text-align:center;top:92px;font-size:26px">GOLD · 国际金价 2023 — 2026</div>
+    <div class="abs serif" style="left:0;right:0;text-align:center;top:122px;font-size:220px;line-height:1.1"><span class="gold">黄金</span><span class="jade">暴跌</span></div>
+    <div class="abs serif ink" style="left:0;right:0;text-align:center;top:372px;font-size:120px;line-height:1.1">现在还能<span class="gold">买吗？</span></div>
+    <div class="abs num jade" style="left:0;right:0;text-align:center;top:548px;font-size:118px;font-style:italic;line-height:1">−39.5%</div>
+    <div class="abs soft" style="left:0;right:0;text-align:center;top:680px;font-family:SerifBold;font-size:36px;letter-spacing:3px">10 个月 · ¥1,250 → ¥756 /克</div>
+    <div class="dot" style="left:480px;top:905px"></div>
+    <div class="pin" style="left:480px;top:885px"><span class="k">历史最高&nbsp;</span><span class="num" style="font-size:42px;color:#1E1B17">¥1,250</span></div>
+    <div class="dot" style="left:935px;top:1210px;border-color:#0E8C62"></div>
+    <div class="pin" style="left:880px;top:1190px"><span class="k">现在&nbsp;</span><span class="num jade" style="font-size:42px">¥756</span></div>
+    <div class="rule" style="left:240px;top:1318px;width:600px"></div>
+    <div class="abs" style="left:0;right:0;text-align:center;top:1334px;font-family:SerifBold;font-size:36px;color:#962822;letter-spacing:2px">历史 5 次暴跌，最慢 28 年才回本</div>
+    <div class="frame"></div><div class="frame2"></div>` },
+}[kind];
+c.style.width = L.w + 'px'; c.style.height = L.h + 'px'; c.innerHTML = L.html;
+document.fonts.ready.then(() => Promise.all(['SerifBlack', 'SerifBold', 'DMSerif', 'Cormorant'].map(f => document.fonts.load('40px ' + f, '黄金暴跌现在还能买吗？历史最高现在克个月次最慢年才回本国际金价¥$0123456789,.−%→'))))
+  .then(() => document.fonts.load('italic 40px DMSerif', '−39.5%')).then(() => { window.READY = true; });
+</script></body></html>
