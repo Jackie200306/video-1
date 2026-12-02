@@ -33,12 +33,35 @@ A 1920×1080 / 60 fps animated tribute, about 3 minutes long. The title comes fr
     childhood, piano and strings come in as the snowball grows, it turns minor for 1974 and 2008,
     drops to solo piano for Munger, and ends on a cadence under the name card.
 
+## The We Never cut (`output/buffett_snowball.mp4`, 3:05)
+
+The song is the user's 《We Never》 in its "first-pass drop" edit (第一遍炸点版). It is not
+committed, for copyright reasons. It runs at 112.80 BPM with a bar of 2.128 s and the first beat
+at 0.384 s. Drops land on bars 8 and 48, and the sections are 8 bars long. The video maps onto
+the song like this:
+
+| song | video |
+|---|---|
+| 0:00.4–0:17.4 (intro, 8 bars) | the news → 「人生就像滚雪球」 → the title 「雪球」 on bar 4 |
+| **0:17.41, first drop** | the snowball is born (birth sparkle) |
+| 0:17–1:38 | the first 50 years at a calm pace: one card every 4 bars, each on a downbeat |
+| 1:25.5–1:42.5 (quieter breakdown) | 1974, 至暗时刻 (snowstorm), then the "50 岁时 < 1%" card, 2 bars before the drop |
+| **1:42.51, main drop** | 「99% 以上，来自 50 岁之后」 lights up with a flash; the snowball rushes ahead |
+| 1:42–2:31 | 2006 donation, 2008 「别人贪婪时，我恐惧」, Munger, 「善良不花一分钱」, the stop |
+| **2:33.58, last section** | the snowball turns into stars |
+| 2:46.3 / 2:50.6 / 2:54.9 | name card / 「他把一生，活成了复利。」 / 「谢谢您，巴菲特先生。」 |
+| 3:05.3 (song ends) | the video ends |
+
+Every card and quote starts on a downbeat, and every hold lasts a whole number of bars (cards 2,
+quotes 3). Quote lines appear one per beat. The only added sounds are soft card chimes, the
+birth sparkle and the star shimmer, set about 16 dB under the song.
+
 ## Build
 
 ```bash
 ./fetch_fonts.sh   # Noto Serif/Sans SC, Barlow Condensed, Cormorant Garamond (SIL OFL), not committed
 ./build.sh                      # built-in score -> output/buffett_snowball.mp4
-BGM=we_never.m4a ./build.sh     # the song as BGM, everything on its beat grid (song file not committed)
+BGM=build/song/we_never_first_drop.m4a ./build.sh   # the We Never cut (song file not committed)
 DISSOLVE_AT=151.2 BGM=we_never.m4a ./build.sh   # pick the drop yourself (seconds into the song)
 AUDIO_ONLY=1 ./build.sh         # remake the soundtrack and remux it, without re-rendering
 ```

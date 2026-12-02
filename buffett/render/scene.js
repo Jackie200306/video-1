@@ -578,10 +578,11 @@ function cardLayout(e) {
 }
 function fmtAge(e) { return e.age + ' 岁'; }
 function drawCard(S, e) {
-  const a = win(S.t, e.tIn, e.tOut, 0.45, 0.45);
+  const fin = TL.bgm ? 0.22 : 0.45;
+  const a = win(S.t, e.tIn, e.tOut, fin, 0.45);
   if (a <= 0.003) return;
   const L = cardLayout(e);
-  const inU = easeOutCubic((S.t - e.tIn) / 0.6), outU = smooth(e.tOut - 0.45, e.tOut, S.t);
+  const inU = TL.bgm ? easeOutBack((S.t - e.tIn) / 0.32, 1.2) : easeOutCubic((S.t - e.tIn) / 0.6), outU = smooth(e.tOut - 0.45, e.tOut, S.t);
   const x = CARD_X + (1 - inU) * 50 - outU * 30, y = CARD_Y;
   ctx.save(); ctx.globalAlpha = a;
   ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 10;
@@ -605,7 +606,13 @@ function drawCard(S, e) {
       const v = Math.round(Math.exp(Math.log(55000) * u));
       s = '1 → ' + v.toLocaleString('en-US');
     }
-    font('Barlow', 150); ctx.fillStyle = rgba(GOLD2); ctx.fillText(s, x + 36, cy);
+    if (e.hit_t !== undefined && S.t > e.hit_t - 0.05) {
+      const k = Math.exp(-Math.pow((S.t - e.hit_t - 0.08) / 0.16, 2));
+      ctx.save(); ctx.translate(x + 36, cy); ctx.scale(1 + 0.14 * k, 1 + 0.14 * k);
+      ctx.shadowColor = rgba(GOLD2, 0.9 * k); ctx.shadowBlur = 40 * k;
+      font('Barlow', 150); ctx.fillStyle = rgba(mixc(GOLD2, WHITE, 0.6 * k)); ctx.fillText(s, 0, 0);
+      ctx.restore();
+    } else { font('Barlow', 150); ctx.fillStyle = rgba(GOLD2); ctx.fillText(s, x + 36, cy); }
     cy += 22;
   }
   cy += 56;
@@ -614,7 +621,8 @@ function drawCard(S, e) {
   font('SerifM', 31);
   for (let k = 0; k < L.lines.length; k++) {
     cy += 48;
-    const la = smooth(e.tIn + 0.25 + k * 0.18, e.tIn + 0.75 + k * 0.18, S.t);
+    const la = (e.hit_t !== undefined && k >= 1) ? smooth(e.hit_t - 0.02, e.hit_t + 0.2, S.t)
+             : smooth(e.tIn + 0.2 + k * 0.18, e.tIn + 0.6 + k * 0.18, S.t);
     drawRuns(L.lines[k], x + 40, cy, [236, 240, 248], GOLD2, 0.92 * la);
   }
   ctx.restore();
@@ -632,20 +640,21 @@ function drawQuote(S, e) {
   const lh = 98, blockH = n * lh + 36 + enL.length * 46 + 70;
   let y = H / 2 - blockH / 2 + 40;
   font('SerifK', 200); ctx.textAlign = 'center'; ctx.fillStyle = rgba(GOLD, 0.22 * a); ctx.fillText('“', W / 2, y + 30);
+  const q0 = TL.bgm ? 0.0 : 0.35, qs = TL.bgm ? 60 / TL.bpm : 0.45;
   for (let k = 0; k < n; k++) {
-    const la = smooth(e.tIn + 0.35 + k * 0.45, e.tIn + 1.15 + k * 0.45, S.t) * a;
-    const dy = (1 - easeOutCubic((S.t - e.tIn - 0.35 - k * 0.45) / 0.9)) * 18;
+    const la = smooth(e.tIn + q0 + k * qs, e.tIn + q0 + 0.6 + k * qs, S.t) * a;
+    const dy = (1 - easeOutCubic((S.t - e.tIn - q0 - k * qs) / 0.7)) * 18;
     y += lh;
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18;
     textC(e.zh[k], W / 2, y + dy, 'SerifB', 66, WHITE, la, 2);
     ctx.restore();
   }
   y += 34;
-  const ea = smooth(e.tIn + 0.6 + n * 0.45, e.tIn + 1.5 + n * 0.45, S.t) * a;
+  const ea = smooth(e.tIn + q0 + 0.25 + n * qs, e.tIn + q0 + 1.1 + n * qs, S.t) * a;
   ctx.font = 'italic 600 40px Corm';
   for (const l of enL) { y += 48; ctx.fillStyle = rgba([232, 238, 250], 0.86 * ea); ctx.fillText(l, W / 2, y); }
   y += 70;
-  const sa = smooth(e.tIn + 1.0 + n * 0.45, e.tIn + 1.9 + n * 0.45, S.t) * a;
+  const sa = smooth(e.tIn + q0 + 0.6 + (n + 1) * qs, e.tIn + q0 + 1.5 + (n + 1) * qs, S.t) * a;
   textC('—— ' + e.src, W / 2, y, 'SerifM', 28, GOLD2, 0.9 * sa, 1);
 }
 
@@ -859,6 +868,13 @@ function renderFrame(i) {
     drawHUD(S);
     for (const e of EV) if (e.kind !== 'quote') drawCard(S, e);
     for (const e of EV) if (e.kind === 'quote') drawQuote(S, e);
+    for (const e of EV) if (e.hit_t !== undefined && S.t >= e.hit_t - 0.02 && S.t < e.hit_t + 1.5) {
+      const k = Math.exp(-(S.t - e.hit_t + 0.02) / 0.32);
+      const fg = ctx.createRadialGradient(1450, 260, 0, 1450, 260, 1300);
+      fg.addColorStop(0, rgba([255, 236, 190], 0.5 * k)); fg.addColorStop(1, rgba([255, 220, 160], 0.12 * k));
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     drawEnding(S);
   }
   drawIntro(S);

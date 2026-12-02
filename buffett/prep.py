@@ -47,35 +47,29 @@ EVENTS = [
          body='38 美元买入，40 美元就卖了。后来它涨到 {202 美元}。'),
     dict(date='1950-07-01', kind='card', title='拜师格雷厄姆',
          body='被哈佛拒绝后，他去了哥伦比亚，{追随《聪明的投资者》的作者}。'),
+    dict(date='1952-04-19', kind='card', title='娶了苏珊',
+         body='他说：人生中{最重要的决定}，是和谁结婚。'),
     dict(date='1956-05-01', kind='card', title='回到奥马哈',
          body='亲友凑了 10.5 万美元，他自己只投了 {100 美元}。'),
     dict(date='1959-06-01', kind='card', title='遇见芒格',
          body='一次晚宴，结识查理·芒格。{一段 64 年的搭档，从这里开始。}'),
     dict(date='1965-05-10', kind='card', title='一怒之下',
          body='老板压价 1/8 美元，他一气之下买下伯克希尔。{他说：这是最蠢的投资。}'),
+    dict(date='1972-01-03', kind='quote', zh=['以合理的价格买一家好公司，', '远胜过以好价格买一家平庸的公司。'],
+         en="It's far better to buy a wonderful company at a fair price\nthan a fair company at a wonderful price.",
+         src='1972 年，芒格劝他买下喜诗糖果'),
     dict(date='1974-10-01', kind='card', title='至暗时刻', storm=True,
          body='伯克希尔一年跌去近一半。他却说：{现在正是投资的时候。}'),
-    dict(date='1980-08-30', kind='big', big='< 1%', title='50 岁时',
+    dict(date='1980-08-30', kind='big', big='< 1%', title='50 岁时', hit=True,
          body='财富还不到最终的 1%。{99% 以上，来自 50 岁之后。}'),
-    dict(date='1988-06-01', kind='card', title='可口可乐',
-         body='股灾之后，买入 10 亿美元可口可乐。{6 岁时，他就在卖可乐。}'),
-    dict(date='1991-09-04', kind='quote', zh=['让公司亏钱，我可以理解；', '让公司失去一丝声誉，', '我将毫不留情。'],
-         en='Lose money for the firm, and I will be understanding;\nlose a shred of reputation for the firm, and I will be ruthless.',
-         src='1991 年，临危出任所罗门兄弟董事长 · 国会作证'),
     dict(date='2006-06-26', kind='card', title='史上最大的捐赠',
          body='宣布捐出 85% 的伯克希尔股票，{约 370 亿美元}。'),
-    dict(date='2008-03-05', kind='card', title='世界首富',
-         body='身家 {620 亿美元}。半年后，金融海啸来了。'),
     dict(date='2008-10-16', kind='quote', zh=['别人贪婪时，我恐惧；', '别人恐惧时，我贪婪。'],
          en='Be fearful when others are greedy,\nand be greedy when others are fearful.',
          src='2008 年 10 月 ·《纽约时报》：买美国，我正在买', storm=True),
     dict(date='2023-11-28', kind='quote', zh=['没有查理的启发、智慧和参与，', '伯克希尔不可能有今天。'],
          en="Berkshire Hathaway could not have been built to its present status\nwithout Charlie's inspiration, wisdom and participation.",
          src='2023 年 11 月，芒格离世，离 100 岁只差 33 天', dim=True),
-    dict(date='2025-05-03', kind='card', title='告别讲台',
-         body='宣布卸任 CEO。{全场起立，掌声久久不息。}'),
-    dict(date='2025-07-15', kind='big', big='1 → 55,000', title='60 年',
-         body='1964 年投入伯克希尔的 1 美元，{60 年后约值 5.5 万美元}。'),
     dict(date='2025-11-10', kind='quote', zh=['善良不花一分钱，', '却无比珍贵。'],
          en='Kindness is costless but also priceless.',
          src='2025 年 11 月 · 最后一封感恩节信'),
@@ -176,9 +170,14 @@ def snap_near(t, grid):
     return float(grid[np.argmin(np.abs(grid - t))])
 
 
-def schedule(ev, G, t_land, scale):
-    """Lay out the ball's motion. Returns (segs, t_stop). Hold starts are snapped to the grid:
-    cards to the next beat, quotes / big numbers to the next downbeat, the stop to a downbeat."""
+def schedule(ev, G, t_land, scale, forced=None):
+    """Lay out the ball's motion. Returns (segs, t_stop).
+    scale: travel-time multiplier, a number or a function of the event index.
+    forced: {event index: exact hold start} (the hit card, the final stop).
+    Hold starts snap to the grid: with a BGM every card and quote starts on a downbeat;
+    with the built-in score cards start on a beat and quotes / big numbers on a downbeat."""
+    forced = forced or {}
+    sc = scale if callable(scale) else (lambda k: scale)
     segs = []
     t = t_land
     first = ev[0]
@@ -192,11 +191,13 @@ def schedule(ev, G, t_land, scale):
         ys_ = Y1 - a if e['kind'] == 'end' else e['y']
         D = ys_ - y
         assert D > 0.01, (e['date'], D)
-        tau = travel_time(D) * scale
+        tau = travel_time(D) * sc(k)
         target = t + tau
-        if e['kind'] == 'end':
+        if k in forced:
+            snap = max(forced[k], t + 0.6)
+        elif e['kind'] == 'end':
             snap = snap_up(target + e['H'], G['downs']) - e['H']
-        elif e['kind'] in ('quote', 'big'):
+        elif e['kind'] in ('quote', 'big') or G['bgm']:
             snap = snap_up(target, G['downs'])
         else:
             snap = snap_up(target, G['beats'])
@@ -210,6 +211,19 @@ def schedule(ev, G, t_land, scale):
             segs.append(Seg('hold', t, e['H'], y, 2 * a)); t += e['H']; y += 2 * a
         e['he'] = t
     return segs, t
+
+
+def fit_scale(ev, G, t_land, k_last, want, base_scale, forced):
+    """largest travel scale for events up to k_last such that event k_last arrives by `want`."""
+    lo, hi = 0.15, 6.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        f = lambda k, m=mid: m if k <= k_last and k > base_scale[0] else base_scale[1](k)
+        evc = [dict(e) for e in ev]
+        schedule(evc, G, t_land, f, {kk: vv for kk, vv in forced.items() if kk < k_last})
+        arr = evc[k_last]['hs'] if ev[k_last]['kind'] != 'end' else evc[k_last]['he']
+        lo, hi = (mid, hi) if arr <= want else (lo, mid)
+    return lo
 
 
 # ending, in seconds after the stop (each snapped to the nearest beat)
@@ -228,6 +242,11 @@ def build():
         e['H'] = hold_of(e)
         ev.append(e)
     ev[0]['H'] = 4.4
+    if G['bgm']:    # holds are whole bars, so every card starts and ends on a downbeat
+        bar_ = 4 * G['period']
+        for e in ev:
+            e['H'] = bar_ * dict(card=2, quote=3, big=3, end=2)[e['kind']]
+        ev[0]['H'] = 2 * bar_
 
     # ---- intro: news, the snowball quote, the title (on a downbeat), the landing (on a downbeat)
     tg = G['targets']
@@ -239,31 +258,46 @@ def build():
     intro = dict(date=0.4 * k, name=0.9 * k, age=1.6 * k, out1=3.3 * k, said=4.0 * k, q1=4.4 * k, q2=5.4 * k,
                  qen=5.9 * k, out2=7.4 * k, title=t_title, titleOut=t_land - 1.6, land=t_land)
 
-    # ---- journey: scale travel times so the dissolve lands on its target (if any)
-    want_stop = tg.get('dissolve', None)
-    if want_stop is not None:
-        want_stop = want_stop - END_OFFS['dissolve']
-        lo, hi = 0.2, 4.0
-        for _ in range(40):
-            mid = (lo + hi) / 2
-            _, ts_ = schedule([dict(e) for e in ev], G, t_land, mid)
-            lo, hi = (mid, hi) if ts_ < want_stop else (lo, mid)
-        scale = lo
+    # ---- journey. With a BGM: the hit card ("50 岁时") starts 2 bars before the mid-song drop and
+    # stays 1 bar after it; the stop comes 1 bar before the dissolve. Travel before the hit and
+    # after it is scaled separately so both land exactly.
+    bar = 4 * G['period']
+    ih = next((k for k, e in enumerate(ev) if e.get('hit')), None)
+    ie = len(ev) - 1
+    forced = {}
+    if G['bgm'] and 'hit' in tg and ih is not None:
+        hit = snap_near(tg['hit'], G['downs'])
+        ev[ih]['H'] = 3 * bar
+        ev[ih]['hit_t'] = hit
+        forced[ih] = hit - 2 * bar
+        s1 = fit_scale(ev, G, t_land, ih, forced[ih], (0, lambda k: 1.0), {})
     else:
-        scale = float(os.environ.get('TRAVEL_SCALE', '1'))
-    segs, t_stop = schedule(ev, G, t_land, scale)
+        ih, s1 = 0, float(os.environ.get('TRAVEL_SCALE', '1'))
+    if 'dissolve' in tg:
+        stop_at = snap_near(tg['dissolve'], G['downs']) - (bar if G['bgm'] else END_OFFS['dissolve'])
+        forced[ie] = stop_at - ev[ie]['H']
+        s2 = fit_scale(ev, G, t_land, ie, stop_at, (ih, lambda k: s1), {k: v for k, v in forced.items() if k != ie})
+    else:
+        s2 = s1
+    scale = lambda k: s1 if k <= ih else s2
+    segs, t_stop = schedule(ev, G, t_land, scale, forced)
     T_INTRO = t_land
 
     # ---------------------------------------------------------------- ending
     end = dict(stop=t_stop)
-    for key, v in END_OFFS.items():
-        end[key] = snap_near(t_stop + v, G['beats'])
-    if 'dissolve' in tg:
-        end['dissolve'] = snap_near(tg['dissolve'], G['beats'])
+    if G['bgm'] and 'dissolve' in tg:
+        D_ = snap_near(tg['dissolve'], G['downs']); beat = G['period']
+        end.update(glow=t_stop + 0.7 * bar, cardOut=D_ - 0.15, dissolve=D_, txt1=D_ + beat, txtOut=D_ + 4 * bar,
+                   pan=D_ + 4 * bar, name=tg.get('name', D_ + 6 * bar), line=tg.get('line', D_ + 8 * bar),
+                   thanks=tg.get('thanks', D_ + 10 * bar))
+        end['note'] = end['thanks']
+        end['T'] = tg.get('end', end['thanks'] + 6)
+        end['fade'] = end['T'] - 2.6
+    else:
+        for key, v in END_OFFS.items():
+            end[key] = snap_near(t_stop + v, G['beats'])
     end['txt2'] = end['txtOut']                       # (second line retired: keep the ending calm)
-    if 'end' in tg:
-        end['T'] = max(end['T'], tg['end'])
-        end['fade'] = end['T'] - 1.8
+    print('travel scale: before the hit x%.2f, after x%.2f' % (s1, s2))
     T = end['T']
     nF = int(round(T * FPS))
 
@@ -289,13 +323,13 @@ def build():
     out_ev = []
     for e in ev:
         o = {k: e[k] for k in ('date', 'kind', 'y', 'age', 'year')}
-        for k in ('title', 'body', 'zh', 'en', 'src', 'big', 'house', 'storm', 'dim'):
+        for k in ('title', 'body', 'zh', 'en', 'src', 'big', 'house', 'storm', 'dim', 'hit_t'):
             if k in e:
                 o[k] = e[k]
         if e['kind'] == 'quote':
             o['tIn'], o['tOut'] = e['hs'], e['he']
         else:
-            o['tIn'], o['tOut'] = e['hs'] - 0.3, e['he'] + 0.15
+            o['tIn'], o['tOut'] = e['hs'] - (0.12 if G['bgm'] else 0.3), e['he'] + 0.15
         if e['kind'] == 'end':
             o['tOut'] = end['cardOut']
         o['tAt'] = e['hs']
@@ -313,8 +347,8 @@ def build():
     os.makedirs(os.path.join(HERE, 'build'), exist_ok=True)
     json.dump(TL, open(os.path.join(HERE, 'build', 'timeline.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 
-    print('duration %.2fs (%d:%04.1f)  frames %d  title %.2f  land %.2f  stop %.2f  dissolve %.2f  travel x%.2f  max speed %.0f px/s  bgm=%s' %
-          (T, T // 60, T % 60, nF, t_title, T_INTRO, t_stop, end['dissolve'], scale, spd.max(), G['bgm']))
+    print('duration %.2fs (%d:%04.1f)  frames %d  title %.2f  land %.2f  stop %.2f  dissolve %.2f  max speed %.0f px/s  bgm=%s' %
+          (T, T // 60, T % 60, nF, t_title, T_INTRO, t_stop, end['dissolve'], spd.max(), G['bgm']))
     for e in out_ev:
         lab = e.get('title') or e['zh'][0]
         print('%7.2f-%7.2f (%4.1fs) %s %-5s %s' % (e['tIn'], e['tOut'], e['tOut'] - e['tIn'], e['date'], e['kind'], lab))

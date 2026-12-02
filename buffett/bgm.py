@@ -5,12 +5,15 @@
                                    picks the anchors below and writes build/bgm_sync.json
 Then prep.py lays the whole video on the song's grid and audio.py mixes the song in.
 
-Anchors (all can be forced with env vars, in seconds of the song):
-  DISSOLVE_AT  the drop the snowball turns into stars on (default: the strongest drop that
-               leaves a 2:00-2:50 journey before it)
-  TITLE_AT     the downbeat the title 「雪球」 lands on (default: the first section change
-               between 6 s and 14 s, else the downbeat nearest 9 s)
-  END_AT       where the video ends (default: the downbeat ~16 s after the dissolve)
+Anchors (all can be forced with env vars, in seconds of the song). "Bursts" are the song's
+near-silence-then-drop moments, found from short RMS dips and snapped to the beat grid:
+  LAND_AT      the snowball is born here (default: the first burst 8-30 s in)
+  TITLE_AT     the title 「雪球」 (default: 4 bars before the landing)
+  HIT_AT       the mid-song drop the "50 岁时 < 1%" card resolves on (default: a burst 70-125 s in)
+  DISSOLVE_AT  the snowball turns into stars (default: an 8-bar section start after the hit,
+               leaving ~30 s for the ending); the name card, the closing line and the thanks
+               follow 6, 8 and 10 bars later
+  END_AT       where the video ends (default: the end of the song if it is near)
   BGM_START    song time at video 0:00 (default 0)
   SPLICE       "at:lag[:xfade]" (video seconds) - jump back `lag` seconds in the song at `at`
 """
@@ -71,6 +74,45 @@ def tempo_and_beats(times, env, lo=70, hi=180):
     return period, beats
 
 
+def fine_grid(times, env, p0):
+    """constant-tempo grid: search BPM within ±2.5% of the coarse estimate (0.01 BPM steps)
+    and the phase, maximising the onset envelope on the grid."""
+    ht = times[1] - times[0]
+    best = (-1, p0, 0)
+    for bpm in np.arange(60 / p0 * 0.975, 60 / p0 * 1.025, 0.01):
+        p = 60 / bpm
+        ks = np.arange(0, (times[-1] - 2) / p)
+        phs = np.arange(0, p, ht)
+        idx = np.clip(np.round((phs[:, None] + ks[None, :] * p - times[0]) / ht).astype(int), 0, len(env) - 1)
+        s = env[idx].mean(1)
+        j = int(np.argmax(s))
+        if s[j] > best[0]:
+            best = (s[j], p, phs[j])
+    _, p, ph = best
+    return p, ph + np.arange(0, (times[-1] - ph) / p) * p
+
+
+def bursts(mono, min_dip=6.0):
+    """'near-silence then burst' moments: short RMS dips >= min_dip dB that snap back."""
+    h = int(0.01 * SR)
+    r = np.sqrt(np.convolve(mono ** 2, np.ones(h) / h, 'same')[::h]) + 1e-9
+    db_ = 20 * np.log10(r)
+    sm = np.convolve(db_, np.ones(5) / 5, 'same')
+    out, k = [], 300
+    while k < len(sm) - 100:
+        ref = np.median(sm[k - 200:k])
+        if sm[k] < ref - min_dip and ref > -30:
+            j = k
+            while j < len(sm) - 1 and sm[j] < ref - 3 and j - k < 100:
+                j += 1
+            if j - k < 100:
+                out.append(dict(t=j * 0.01, depth=float(ref - sm[k:j].min())))
+            k = j + 100
+        else:
+            k += 1
+    return out
+
+
 def analyze(song_path):
     x = load(song_path)
     mono = x.mean(1)
@@ -82,52 +124,50 @@ def analyze(song_path):
         e = e - signal.medfilt(e, 31)
         return np.maximum(e, 0) / (np.percentile(e, 97) + 1e-9)
     comb = norm(full) + 2.0 * norm(low)
-    period, beats = tempo_and_beats(times, comb)
-    li = np.clip(np.round(beats / hop).astype(int), 0, len(low) - 1)
-    ph = int(np.argmax([low[li[k::4]].mean() for k in range(4)]))
+    p0, _ = tempo_and_beats(times, comb)
+    period, beats = fine_grid(times, comb, p0)
+    bar = 4 * period
+    bu = bursts(mono)
+    for b_ in bu:
+        b_['beat'] = int(np.argmin(np.abs(beats - b_['t'])))
+        b_['t_grid'] = float(beats[b_['beat']])
+    if bu:      # downbeat phase from the bursts (drops start bars)
+        votes = np.bincount([b_['beat'] % 4 for b_ in bu], weights=[b_['depth'] for b_ in bu], minlength=4)
+        ph = int(np.argmax(votes))
+    else:
+        li = np.clip(np.round(beats / hop).astype(int), 0, len(low) - 1)
+        ph = int(np.argmax([low[li[k::4]].mean() for k in range(4)]))
     downs = beats[ph::4]
     db_ = 20 * np.log10(rms + 1e-9)
 
     def mean_db(a, b):
         m = (times >= a) & (times < b)
         return float(db_[m].mean()) if m.any() else -120.0
-    bar = 4 * period
     bar_db = [mean_db(d, d + bar) for d in downs]
-    # drops / section changes: loudness jump at a downbeat after a quieter stretch
-    cands = []
-    for k, d in enumerate(downs):
-        if d < 2 * bar or d > L - 2 * bar:
-            continue
-        after, before = mean_db(d, d + 2 * bar), mean_db(d - 4 * bar, d)
-        kick = float(low[min(len(low) - 1, int(round(d / hop)))])
-        cands.append(dict(t=float(d), jump=after - before, after=after, score=after - before + 0.002 * kick))
-    cands.sort(key=lambda c: -c['score'])
     off = float(os.environ.get('BGM_START', '0'))
-    vt = lambda s: s - off          # song -> video time
-
-    if os.environ.get('DISSOLVE_AT'):
-        dis = float(os.environ['DISSOLVE_AT'])
-        dis = float(downs[np.argmin(np.abs(downs - dis))]) if not os.environ.get('EXACT') else dis
-    else:
-        ok = [c for c in cands[:12] if 125 <= vt(c['t']) <= 175 and c['jump'] > 2]
-        if not ok:
-            ok = [c for c in cands if 125 <= vt(c['t']) <= 175] or cands
-        dis = ok[0]['t']
-    if os.environ.get('TITLE_AT'):
-        tit = float(os.environ['TITLE_AT'])
-    else:
-        early = [c for c in cands if 6 <= vt(c['t']) <= 14 and c['jump'] > 3]
-        tit = min(early, key=lambda c: c['t'])['t'] if early else float(downs[np.argmin(np.abs(downs - (off + 9)))])
-    if os.environ.get('END_AT'):
-        end = float(os.environ['END_AT'])
-    else:
-        end = float(downs[np.argmin(np.abs(downs - (dis + 16)))])
-        end = min(end, L - 0.1)
+    vt = lambda s: s - off
+    dn = lambda s: float(downs[np.argmin(np.abs(downs - s))])
+    env_f = lambda k: float(os.environ[k]) if os.environ.get(k) else None
+    bt = [b_['t_grid'] for b_ in bu]
+    # --- structural anchors (song time); every one can be forced with an env var
+    early = [b_ for b_ in bu if 8 <= vt(b_['t_grid']) <= 30]
+    land = env_f('LAND_AT') or (max(early, key=lambda b_: b_['depth'])['t_grid'] if early else dn(off + 12))
+    title = env_f('TITLE_AT') or max(dn(off + 6), dn(land - 4 * bar))
+    hit = env_f('HIT_AT') or next((t for t in bt if 70 <= vt(t) <= 125), None)
+    if env_f('DISSOLVE_AT'):
+        dis = dn(env_f('DISSOLVE_AT'))
+    else:   # an 8-bar section start after the hit, leaving ~30 s for the ending
+        base = hit if hit else land
+        n = int((L - 30 - base) / (8 * bar))
+        dis = dn(base + n * 8 * bar)
+    end = env_f('END_AT') or (L - 0.05 if L - dis < 40 else dn(dis + 14 * bar))
+    tg = dict(title=vt(title), land=vt(land), dissolve=vt(dis), name=vt(dis + 6 * bar), line=vt(dis + 8 * bar),
+              thanks=vt(dis + 10 * bar), end=vt(end))
+    if hit:
+        tg['hit'] = vt(hit)
     info = dict(song=os.path.abspath(song_path), song_len=L, bpm=60 / period, beat_period=period, offset=off,
                 beats=[float(b) for b in beats], downbeats=[float(d) for d in downs],
-                bar_db=[round(v, 1) for v in bar_db], candidates=cands[:12],
-                targets=dict(title=vt(tit), dissolve=vt(dis), end=vt(end)),
-                anchors_song=dict(title=tit, dissolve=dis, end=end), fade_in=0.0)
+                bar_db=[round(v, 1) for v in bar_db], bursts=bu, targets=tg, fade_in=0.0)
     if os.environ.get('SPLICE'):
         sp = []
         for item in os.environ['SPLICE'].split(','):
@@ -136,10 +176,10 @@ def analyze(song_path):
         info['splices'] = sp
     os.makedirs(os.path.dirname(SYNC), exist_ok=True)
     json.dump(info, open(SYNC, 'w'), indent=1)
-    print('song %.1fs  BPM %.2f  bar %.3fs  downbeat phase %d' % (L, 60 / period, bar, ph))
-    print('anchors (song s): title %.2f  dissolve %.2f  end %.2f   offset %.2f' % (tit, dis, end, off))
-    for c in cands[:8]:
-        print('  drop candidate %7.2fs  jump %+5.1f dB  level %5.1f dB' % (c['t'], c['jump'], c['after']))
+    print('song %.1fs  BPM %.3f  bar %.4fs  first beat %.3fs  downbeat phase %d' % (L, 60 / period, bar, beats[0], ph))
+    for b_ in bu:
+        print('  burst %.2fs (grid %.3f, bar %d beat %d, dip %.0f dB)' % (b_['t'], b_['t_grid'], (b_['beat'] - ph) // 4, (b_['beat'] - ph) % 4, b_['depth']))
+    print('anchors (video s): ' + '  '.join('%s %.2f' % kv for kv in tg.items()))
     print('bar loudness (dB):')
     for k in range(0, len(downs), 8):
         print('  %6.1fs ' % downs[k] + ' '.join('%4.0f' % v for v in bar_db[k:k + 8]))
