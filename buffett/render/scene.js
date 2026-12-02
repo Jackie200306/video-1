@@ -107,6 +107,20 @@ function wrapBalanced(text, maxW) {
   if (base.length < 2) return base;
   const lastW = base[base.length - 1].reduce((s, r) => s + ctx.measureText(r.s).width, 0);
   if (lastW > maxW * 0.3) return base;
+  if (base.length === 2) {          // two lines: break after the punctuation closest to the middle
+    const toks = tokens(parseHL(text));
+    const ws = toks.map(t => ctx.measureText(t.s).width), tot = ws.reduce((s, w) => s + w, 0);
+    let best = -1, bd = 1e9, cum = 0;
+    for (let k = 0; k < toks.length - 1; k++) {
+      cum += ws[k];
+      if (/[，。；：！？]$/.test(toks[k].s) && cum <= maxW && tot - cum <= maxW && Math.abs(cum - tot / 2) < bd) { bd = Math.abs(cum - tot / 2); best = k; }
+    }
+    if (best >= 0 && bd < tot * 0.3) {
+      const merge = l => { const r = []; for (const tk of l) { if (r.length && r[r.length - 1].hl === tk.hl) r[r.length - 1].s += tk.s; else r.push({ s: tk.s, hl: tk.hl }); } return r; };
+      const l2 = toks.slice(best + 1); while (l2.length && /^\s+$/.test(l2[0].s)) l2.shift();
+      return [merge(toks.slice(0, best + 1)), merge(l2)];
+    }
+  }
   let lo = maxW * 0.5, hi = maxW;
   for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (wrap(text, mid).length > base.length) lo = mid; else hi = mid; }
   return wrap(text, hi + 1);

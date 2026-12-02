@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Full pipeline: storyboard/timeline -> score + SFX -> parallel frame render -> final mp4.
-#   ./build.sh                 full build -> output/buffett_snowball.mp4
-#   AUDIO_ONLY=1 ./build.sh    re-synthesise the soundtrack and remux it onto the existing video
+#   ./build.sh                       built-in score -> output/buffett_snowball.mp4
+#   BGM=we_never.m4a ./build.sh      the song as BGM; the whole timeline is laid on its beat grid
+#                                    (see bgm.py for DISSOLVE_AT / TITLE_AT / END_AT / BGM_START / SPLICE)
+#   AUDIO_ONLY=1 ./build.sh          re-make the soundtrack and remux it onto the existing video
 set -euo pipefail
 cd "$(dirname "$0")"
 WORKERS=${WORKERS:-4}
@@ -9,7 +11,10 @@ OUT=${OUT:-output/buffett_snowball.mp4}
 mkdir -p build output
 
 [ -f fonts/NotoSerifCJKsc-Black.otf ] || ./fetch_fonts.sh
+rm -f build/bgm_sync.json
+if [ -n "${BGM:-}" ]; then python3 bgm.py analyze "$BGM" | tee build/bgm.log; fi
 python3 prep.py > build/timeline.log
+head -1 build/timeline.log
 python3 audio.py
 AF="acompressor=threshold=-22dB:ratio=2:attack=10:release=250:makeup=1.3,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
 

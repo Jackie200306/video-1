@@ -1,17 +1,17 @@
 # 雪球 · 沃伦·巴菲特的一生 (1930–2026)
 
-A 1920×1080 / 60 fps animated tribute, about 4 minutes long. The title comes from Buffett's own line:
+A 1920×1080 / 60 fps animated tribute, about 3 minutes long. The title comes from Buffett's own line:
 「人生就像滚雪球。重要的是，找到很湿的雪，和很长的坡。」
 
 - **One snowball, one life.** A snowball is born on 1930-08-30 and rolls down a long snowy hill,
-  one year per 290 px, until it stops on 2026-12-01. Its size follows his (approximate) net worth.
+  one year per 240 px, until it stops on 2026-12-01. Its size follows his (approximate) net worth.
   It includes a cube-root term, so most of the growth happens late in life, as it did. It shrinks
   in the 1974 crash and in 2008–09. Behind it, the trail widens as it grows.
 - **A day for a lifetime.** The sky runs from pre-dawn at his birth through morning, noon and a
   golden afternoon, then sunset around Munger's death and night at the end. There are snowstorms
   for 1974 and 2008. A few landmarks appear along the way: decade posts, event flags, and the
   Omaha house of 1958.
-- **22 life cards, 2 "big number" cards, a closing card and 6 quotes.** Each quote has the Chinese text, the
+- **10 life cards, 2 "big number" cards, a closing card and 4 quotes.** Each quote has the Chinese text, the
   English original and its context. While a card is up, the ball slows to a creep and the HUD
   shows the card's year and age. A life bar at the bottom tracks progress through all 96 years.
 - **Opening:** the news (2026-12-01, Omaha, age 96), then the snowball quote, then the title.
@@ -20,22 +20,27 @@ A 1920×1080 / 60 fps animated tribute, about 4 minutes long. The title comes fr
   and become stars, standing for the 99% of his wealth pledged to philanthropy. The camera tilts
   up to the night sky for the name card: 1930.8.30 — 2026.12.1, then
   「他把一生，活成了复利。」 and 「谢谢您，巴菲特先生。」
-- **Original score.** `audio.py` synthesizes everything in Python: additive piano, celesta,
-  strings and cello. There are no samples, so the soundtrack is free to use. It is in D major at
-  72 BPM, with one chord per bar on a hand-written chart. The arrangement moves from a music box
-  in childhood, to flowing piano arpeggios, strings and cello as the snowball grows. It turns
-  minor for 1974 and 2008, and drops to solo piano for Munger. A rising pentatonic shimmer plays
-  as the snowball turns into stars, and a final cadence closes on D. Every quote starts on the
-  music's half-bar grid, and so does the final stop. Under the quotes the accompaniment gets
-  quieter and darker, with a soft swell and a low boom. The ambience is wind, a rolling rumble
-  that scales with the ball's speed and size, and a soft chime for each card.
+- **Music.** The video can run on the user's own song (BGM) with beat sync, or on the built-in
+  original score.
+  - **With the song:** `bgm.py analyze` finds the song's tempo, beat grid, downbeats and drops.
+    The title lands on an early downbeat, and the snowball lands on a downbeat. Every card appears
+    on a beat, and every quote and big-number card on a downbeat. The moment the snowball turns
+    into stars lands on the song's main drop, because the journey's travel times are scaled to
+    fit. The video ends on a downbeat about 16 s later. Only a few quiet accents are added, set
+    about 16 dB under the song: card chimes, the birth sparkle and the star shimmer.
+  - **Built-in score:** `audio.py` synthesizes it (piano, celesta, strings and cello; no samples).
+    It is in D major at 72 BPM, and its chord chart comes from the timeline. A music box plays in
+    childhood, piano and strings come in as the snowball grows, it turns minor for 1974 and 2008,
+    drops to solo piano for Munger, and ends on a cadence under the name card.
 
 ## Build
 
 ```bash
 ./fetch_fonts.sh   # Noto Serif/Sans SC, Barlow Condensed, Cormorant Garamond (SIL OFL), not committed
-./build.sh         # -> output/buffett_snowball.mp4
-AUDIO_ONLY=1 ./build.sh   # re-synthesize the soundtrack and remux it, without re-rendering
+./build.sh                      # built-in score -> output/buffett_snowball.mp4
+BGM=we_never.m4a ./build.sh     # the song as BGM, everything on its beat grid (song file not committed)
+DISSOLVE_AT=151.2 BGM=we_never.m4a ./build.sh   # pick the drop yourself (seconds into the song)
+AUDIO_ONLY=1 ./build.sh         # remake the soundtrack and remux it, without re-rendering
 ```
 
 Requirements: Python 3 with numpy, scipy and Pillow, Node with Playwright and Chromium, and ffmpeg.
@@ -45,7 +50,8 @@ Requirements: Python 3 with numpy, scipy and Pillow, Node with Playwright and Ch
 | `prep.py` | storyboard (events, quotes, net-worth anchors), the ball's hold/travel motion, music-grid snapping → `build/timeline.json` |
 | `render/scene.js` | deterministic canvas renderer. `renderFrame(i)` draws frame *i* |
 | `render/capture.js` | headless Chromium frame capture piped to ffmpeg |
-| `audio.py` | original score and sound design, timed from the same timeline → `build/mix.wav` |
+| `bgm.py` | BGM analysis: tempo, beats, downbeats, drops → anchors in `build/bgm_sync.json` |
+| `audio.py` | the song aligned to the video plus quiet accents, or the built-in score → `build/mix.wav` |
 | `cover.py` | 16:9 and 3:4 covers from a clean (`CLEAN=1`) frame |
 | `build.sh` | parallel render, mux, loudness normalization |
 

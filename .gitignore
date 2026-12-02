@@ -4,3 +4,6 @@ node_modules/
 __pycache__/
 buffett/fonts/
 buffett/build/
+buffett/*.m4a
+buffett/*.mp3
+buffett/*.wav
